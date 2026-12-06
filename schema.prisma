@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  businessName String     @default("My Business")
+  timezone     String     @default("Asia/Kolkata")
+  customers    Customer[]
+  invoices     Invoice[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+model Customer {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String
+  email     String?
+  company   String?
+  invoices  Invoice[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  @@index([userId])
+}
+
+model Invoice {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customerId  String
+  customer    Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  invoiceNo   String
+  description String?
+  amountPaise Int
+  currency    String        @default("INR")
+  dueDate     DateTime
+  status      InvoiceStatus @default(UNPAID)
+  reminders   ReminderLog[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  paidAt      DateTime?
+  @@unique([userId, invoiceNo])
+  @@index([userId, status, dueDate])
+}
+
+model ReminderLog {
+  id          String        @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  channel     String
+  stage       String
+  scheduledAt DateTime
+  sentAt      DateTime?
+  status      ReminderStatus @default(QUEUED)
+  providerId  String?
+  error       String?
+  idempotencyKey String    @unique
+  createdAt   DateTime     @default(now())
+  @@index([invoiceId, scheduledAt])
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PAID
+  VOID
+}
+
+enum ReminderStatus {
+  QUEUED
+  SENT
+  FAILED
+  SKIPPED
+}
